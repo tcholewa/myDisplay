@@ -93,7 +93,8 @@ private func printUsage() {
       mydisplay set <0-100> [--display <id|name>] Set hardware brightness percentage
       mydisplay up [--fine] [--display <id|name>] Increase brightness by 1/16 (or 1/64 with --fine)
       mydisplay down [--fine] [--display <id|name>] Decrease brightness by 1/16 (or 1/64 with --fine)
-      mydisplay permissions                      Check Accessibility permission (prompts if needed)
+      mydisplay permissions                      Prompt Accessibility for MyDisplay.app & open Settings
+      mydisplay debug-keys                       Print live keyboard/media events (Ctrl+C to stop)
       mydisplay install [--binary <path>]        Install & start LaunchAgent at login
       mydisplay uninstall                        Stop & remove LaunchAgent
       mydisplay restart                          Restart running LaunchAgent
@@ -198,16 +199,57 @@ private func runCLI() -> Int32 {
         print("\(update.displayName) [\(update.displayID)]: \(pct)% (\(update.hardwareValue)/\(update.maxValue))")
         return 0
 
-    case "permissions":
-        if AXIsProcessTrusted() {
-            print("Accessibility permission: GRANTED")
-            return 0
-        }
+    case "_prompt-permissions":
+        let app = NSApplication.shared
+        app.setActivationPolicy(.prohibited)
         let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
-        _ = AXIsProcessTrustedWithOptions(options)
-        print("Accessibility permission: NOT GRANTED")
-        print("Enable MyDisplay.app in System Settings -> Privacy & Security -> Accessibility.")
-        return 1
+        let trusted = AXIsProcessTrustedWithOptions(options)
+        fputs("[myDisplay] _prompt-permissions AXIsProcessTrusted=\(trusted)\n", stderr)
+        fflush(stderr)
+        // Brief pause so macOS TCC registers the prompt before exit
+        Thread.sleep(forTimeInterval: 0.4)
+        return trusted ? 0 : 1
+
+    case "permissions":
+        let appPath = LaunchAgentManager.defaultAppBundlePath
+        if FileManager.default.fileExists(atPath: appPath) {
+            // Launch via LaunchServices (`open`) so macOS attributes TCC to MyDisplay.app,
+            // NOT the calling terminal!
+            let openProc = Process()
+            openProc.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+            openProc.arguments = ["-n", appPath, "--args", "_prompt-permissions"]
+            try? openProc.run()
+            openProc.waitUntilExit()
+
+            let settingsProc = Process()
+            settingsProc.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+            settingsProc.arguments = ["x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"]
+            try? settingsProc.run()
+            settingsProc.waitUntilExit()
+
+            print("Requested Accessibility permission for MyDisplay.app and opened System Settings.")
+            print("1. Enable 'MyDisplay' in Privacy & Security -> Accessibility (or click '+' and select \(appPath)).")
+            print("2. If the daemon is already running, restart it with: ~/.local/bin/mydisplay restart")
+            return 0
+        } else {
+            fputs("Error: \(appPath) not found. Run ./scripts/build-app.sh first.\n", stderr)
+            return 1
+        }
+
+    case "debug-keys":
+        let app = NSApplication.shared
+        app.setActivationPolicy(.prohibited)
+        let manager = DisplayManager()
+        manager.refreshDisplays(readHardwareBrightness: false)
+        let tap = BrightnessKeyTap(displayManager: manager, debugLogEvents: true) { displayID, direction, fine in
+            print("[debug] MATCHED brightness key: display=\(displayID) direction=\(direction) fine=\(fine)")
+            fflush(stdout)
+        }
+        print("Listening for key events (press F1/F2 on your keyboard; Ctrl+C to quit)...")
+        fflush(stdout)
+        tap.start()
+        app.run()
+        return 0
 
     case "install":
         let customPath: String? = {
@@ -259,7 +301,20 @@ private func runCLI() -> Int32 {
         if let pid = st.pid {
             print("PID:           \(pid)")
         }
-        print("Accessibility: \(AXIsProcessTrusted() ? "GRANTED (this process)" : "check MyDisplay.app in System Settings")")
+        let logLines = (try? String(contentsOfFile: st.logPath, encoding: .utf8))?
+            .split(separator: "\n")
+            .map(String.init) ?? []
+        let lastTapEvent = logLines.last(where: {
+            $0.localizedCaseInsensitiveContains("keyboard tap active") ||
+            $0.localizedCaseInsensitiveContains("accessibility permission not granted")
+        })
+        if let lastTapEvent, lastTapEvent.localizedCaseInsensitiveContains("keyboard tap active") {
+            print("Daemon tap:    ACTIVE (Accessibility granted to MyDisplay.app)")
+        } else if lastTapEvent != nil {
+            print("Daemon tap:    WAITING FOR ACCESSIBILITY (run `mydisplay permissions` & enable MyDisplay.app)")
+        } else {
+            print("Daemon tap:    unknown (check \(st.logPath))")
+        }
         print("Log file:      \(st.logPath)")
         return 0
 

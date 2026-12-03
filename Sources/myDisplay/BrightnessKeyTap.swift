@@ -13,12 +13,15 @@ final class BrightnessKeyTap {
     private static let keyStateDown: Int = 0x0A
     private static let keyStateUp: Int = 0x0B
 
-    // Standard macOS external keyboard brightness key codes (F14 / F15)
+    // Standard macOS external keyboard brightness key codes (F14 / F15 and virtual brightness keys)
     private static let keyCodeF14: Int64 = 107
     private static let keyCodeF15: Int64 = 113
+    private static let keyCodeBrightnessDown: Int64 = 145
+    private static let keyCodeBrightnessUp: Int64 = 144
 
     private let displayManager: DisplayManager
     private let onBrightnessKey: @MainActor (CGDirectDisplayID, BrightnessDirection, Bool) -> Void
+    private let debugLogEvents: Bool
 
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
@@ -27,14 +30,18 @@ final class BrightnessKeyTap {
 
     init(
         displayManager: DisplayManager,
+        debugLogEvents: Bool = false,
         onBrightnessKey: @escaping @MainActor (CGDirectDisplayID, BrightnessDirection, Bool) -> Void
     ) {
         self.displayManager = displayManager
+        self.debugLogEvents = debugLogEvents
         self.onBrightnessKey = onBrightnessKey
     }
 
     func start() {
         if installTap() {
+            fputs("[myDisplay] Keyboard tap active.\n", stderr)
+            fflush(stderr)
             return
         }
 
@@ -121,6 +128,10 @@ final class BrightnessKeyTap {
             return false
         }
 
+        if debugLogEvents {
+            logDebugEvent(type: type, event: event)
+        }
+
         guard let parsed = parseBrightnessEvent(type: type, event: event) else {
             return false
         }
@@ -194,14 +205,14 @@ final class BrightnessKeyTap {
             return nil
         }
 
-        // 2. External keyboard F14 (darker) / F15 (brighter)
+        // 2. External keyboard F14/F15 or macOS virtual brightness keycodes (145/144)
         if type == .keyDown || type == .keyUp {
             let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
             let direction: BrightnessDirection
             switch keyCode {
-            case Self.keyCodeF14:
+            case Self.keyCodeF14, Self.keyCodeBrightnessDown:
                 direction = .down
-            case Self.keyCodeF15:
+            case Self.keyCodeF15, Self.keyCodeBrightnessUp:
                 direction = .up
             default:
                 return nil
@@ -210,6 +221,30 @@ final class BrightnessKeyTap {
         }
 
         return nil
+    }
+
+    private func logDebugEvent(type: CGEventType, event: CGEvent) {
+        let flagsRaw = event.flags.rawValue
+        if type.rawValue == Self.nxSysDefinedRawValue {
+            if let nsEvent = NSEvent(cgEvent: event) {
+                let data1 = nsEvent.data1
+                let keyCode = (data1 & 0xFFFF0000) >> 16
+                let keyFlags = data1 & 0x0000FFFF
+                let keyState = (keyFlags & 0xFF00) >> 8
+                print(String(
+                    format: "[debug] NX_SYSDEFINED subtype=%d keyCode=%d keyState=0x%02X flags=0x%llX",
+                    nsEvent.subtype.rawValue, keyCode, keyState, flagsRaw
+                ))
+                fflush(stdout)
+            }
+        } else if type == .keyDown {
+            let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
+            print(String(
+                format: "[debug] keyDown keyCode=%lld flags=0x%llX",
+                keyCode, flagsRaw
+            ))
+            fflush(stdout)
+        }
     }
 
     private func resolveCursorDisplayID() -> CGDirectDisplayID {

@@ -50,8 +50,19 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
 </plist>
 EOF
 
-echo "==> Ad-hoc signing $APP_BUNDLE with stable identifier (${BUNDLE_ID})..."
-codesign --force --deep --sign - --identifier "$BUNDLE_ID" "$APP_BUNDLE"
+SIGN_IDENTITY="${CODESIGN_IDENTITY:-}"
+if [[ -z "$SIGN_IDENTITY" ]]; then
+    SIGN_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null \
+        | awk -F'"' '/Apple Development:|Developer ID Application:/ {print $2; exit}')"
+fi
+
+if [[ -n "$SIGN_IDENTITY" ]]; then
+    echo "==> Signing $APP_BUNDLE with certificate (${SIGN_IDENTITY})..."
+    codesign --force --deep --sign "$SIGN_IDENTITY" --identifier "$BUNDLE_ID" "$APP_BUNDLE"
+else
+    echo "==> Ad-hoc signing $APP_BUNDLE with identifier (${BUNDLE_ID})..."
+    codesign --force --deep --sign - --identifier "$BUNDLE_ID" "$APP_BUNDLE"
+fi
 
 echo "==> Linking CLI to ${BIN_LINK_DIR}/mydisplay..."
 mkdir -p "$BIN_LINK_DIR"
