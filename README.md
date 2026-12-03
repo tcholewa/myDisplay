@@ -20,7 +20,7 @@ Lightweight, native macOS (Apple Silicon) headless background daemon and CLI tha
 ./scripts/build-app.sh
 ```
 
-This builds the release binary, packages a headless bundle at `~/Applications/MyDisplay.app` (`LSUIElement = true`), signs it (automatically using your Keychain `Apple Development` / `Developer ID Application` certificate when available so Accessibility permissions survive rebuilds, or falling back to ad-hoc signing), and symlinks `~/.local/bin/mydisplay`.
+This builds the release binary, packages a headless bundle at `/Applications/MyDisplay.app` (`LSUIElement = true`) with the app icon, signs it (automatically using your Keychain `Apple Development` / `Developer ID Application` certificate when available so Accessibility permissions survive rebuilds, or falling back to ad-hoc signing), and symlinks `~/.local/bin/mydisplay`.
 
 ### 1. Grant Accessibility Permission
 
@@ -29,9 +29,9 @@ This builds the release binary, packages a headless bundle at `~/Applications/My
 ```
 
 Enable **MyDisplay** under **System Settings -> Privacy & Security -> Accessibility**.
-If `MyDisplay` does not appear automatically in the list, click **`+`**, press **`⌘⇧G`**, enter `~/Applications`, and select `MyDisplay.app` (or reveal it in Finder with `open -R ~/Applications/MyDisplay.app` and drag it into the list).
+If `MyDisplay` does not appear automatically in the list, click **`+`** and select `/Applications/MyDisplay.app`.
 
-> **Note on ad-hoc signing**: If built without a Keychain signing certificate, macOS pins Accessibility to the binary's `cdhash`. After rebuilding, remove (`-`) and re-add (`+`) `~/Applications/MyDisplay.app` in Accessibility settings. With an `Apple Development` certificate in Keychain, `build-app.sh` signs with a certificate-anchored requirement so permissions persist across rebuilds.
+> **Note on ad-hoc signing**: If built without a Keychain signing certificate, macOS pins Accessibility to the binary's `cdhash`. After rebuilding, remove (`-`) and re-add (`+`) `/Applications/MyDisplay.app` in Accessibility settings. With an `Apple Development` certificate in Keychain, `build-app.sh` signs with a certificate-anchored requirement so permissions persist across rebuilds.
 
 ### 2. Install & Start Background LaunchAgent
 
@@ -83,6 +83,6 @@ swift test
 
 ## Troubleshooting
 
-- **`Daemon tap: WAITING FOR ACCESSIBILITY`**: Check `~/Library/Logs/myDisplay.log`. Ensure `~/Applications/MyDisplay.app` is enabled in **System Settings -> Privacy & Security -> Accessibility**, then run `~/.local/bin/mydisplay restart`.
+- **`Daemon tap: WAITING FOR ACCESSIBILITY`**: Check `~/Library/Logs/myDisplay.log`. Ensure `/Applications/MyDisplay.app` is enabled in **System Settings -> Privacy & Security -> Accessibility**, then run `~/.local/bin/mydisplay restart`.
 - **Inspecting keyboard events**: Run `~/.local/bin/mydisplay debug-keys` and press your brightness keys to inspect the raw `NX_SYSDEFINED` and `keyDown` codes sent by your keyboard.
 - **No external DDC/CI display found**: Run `~/.local/bin/mydisplay list` and verify DDC/CI is enabled in your monitor's on-screen menu (and note that some USB-C/HDMI hubs block I2C/DDC traffic).

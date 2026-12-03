@@ -2,9 +2,10 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-APP_BUNDLE="${HOME}/Applications/MyDisplay.app"
+APP_BUNDLE="${APP_BUNDLE_PATH:-/Applications/MyDisplay.app}"
 BUNDLE_ID="com.mydisplay.daemon"
 BIN_LINK_DIR="${HOME}/.local/bin"
+ICON_ICNS="${REPO_ROOT}/Resources/AppIcon.icns"
 
 echo "==> Building release binary..."
 cd "$REPO_ROOT"
@@ -17,9 +18,13 @@ if [[ ! -x "$BUILT_BIN" ]]; then
 fi
 
 echo "==> Assembling headless bundle at $APP_BUNDLE..."
-mkdir -p "$APP_BUNDLE/Contents/MacOS"
+mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 cp "$BUILT_BIN" "$APP_BUNDLE/Contents/MacOS/myDisplay"
 chmod +x "$APP_BUNDLE/Contents/MacOS/myDisplay"
+
+if [[ -f "$ICON_ICNS" ]]; then
+    cp "$ICON_ICNS" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
+fi
 
 cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -30,6 +35,8 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
     <string>en</string>
     <key>CFBundleExecutable</key>
     <string>myDisplay</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>${BUNDLE_ID}</string>
     <key>CFBundleInfoDictionaryVersion</key>
@@ -67,6 +74,10 @@ fi
 echo "==> Linking CLI to ${BIN_LINK_DIR}/mydisplay..."
 mkdir -p "$BIN_LINK_DIR"
 ln -sf "$APP_BUNDLE/Contents/MacOS/myDisplay" "${BIN_LINK_DIR}/mydisplay"
+
+# Refresh Finder / LaunchServices icon metadata
+touch "$APP_BUNDLE"
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP_BUNDLE" >/dev/null 2>&1 || true
 
 echo ""
 echo "Done! Installed:"

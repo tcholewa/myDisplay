@@ -23,7 +23,7 @@ public enum LaunchAgentManager {
     public static let label = "com.mydisplay.daemon"
 
     public static var defaultAppBundlePath: String {
-        NSHomeDirectory() + "/Applications/MyDisplay.app"
+        "/Applications/MyDisplay.app"
     }
 
     public static var defaultExecutablePath: String {
