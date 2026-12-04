@@ -20,7 +20,12 @@ Lightweight, native macOS (Apple Silicon) headless background daemon and CLI tha
 ./scripts/build-app.sh
 ```
 
-This builds the release binary, packages a headless bundle at `/Applications/MyDisplay.app` (`LSUIElement = true`) with the app icon, signs it (automatically using your Keychain `Apple Development` / `Developer ID Application` certificate when available so Accessibility permissions survive rebuilds, or falling back to ad-hoc signing), and symlinks `~/.local/bin/mydisplay`.
+This builds the release binary, packages a headless bundle at `/Applications/MyDisplay.app` (`LSUIElement = true`) with the app icon, signs it (automatically using the first `Apple Development` or `Developer ID Application` certificate found in your Keychain so Accessibility permissions survive rebuilds, or falling back to ad-hoc signing), and symlinks `~/.local/bin/mydisplay`.
+
+Optional build environment overrides:
+
+- `CODESIGN_IDENTITY` — Specify an exact Keychain signing identity (useful if you have multiple certificates), or set `CODESIGN_IDENTITY="-"` to force ad-hoc signing.
+- `APP_BUNDLE_PATH` — Override the install destination (default: `/Applications/MyDisplay.app`, e.g. `APP_BUNDLE_PATH="$HOME/Applications/MyDisplay.app"` if `/Applications` is not writable). When installing to a custom path, pass `--binary "$APP_BUNDLE_PATH/Contents/MacOS/myDisplay"` to `mydisplay install`.
 
 ### 1. Grant Accessibility Permission
 
@@ -86,3 +91,7 @@ swift test
 - **`Daemon tap: WAITING FOR ACCESSIBILITY`**: Check `~/Library/Logs/myDisplay.log`. Ensure `/Applications/MyDisplay.app` is enabled in **System Settings -> Privacy & Security -> Accessibility**, then run `~/.local/bin/mydisplay restart`.
 - **Inspecting keyboard events**: Run `~/.local/bin/mydisplay debug-keys` and press your brightness keys to inspect the raw `NX_SYSDEFINED` and `keyDown` codes sent by your keyboard.
 - **No external DDC/CI display found**: Run `~/.local/bin/mydisplay list` and verify DDC/CI is enabled in your monitor's on-screen menu (and note that some USB-C/HDMI hubs block I2C/DDC traffic).
+
+## License
+
+MIT — see [LICENSE](LICENSE).

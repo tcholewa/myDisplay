@@ -38,7 +38,7 @@ public final class DisplayManager: @unchecked Sendable {
     }
 
     private let lock = NSLock()
-    private let ddcQueue = DispatchQueue(label: "com.mydisplay.ddc", qos: .userInteractive)
+    private let ddcQueue = DispatchQueue(label: "com.diffico.mydisplay.ddc", qos: .userInteractive)
     private var displays: [CGDirectDisplayID: ManagedDisplay] = [:]
     private var orderedIDs: [CGDirectDisplayID] = []
 

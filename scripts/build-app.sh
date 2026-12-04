@@ -3,7 +3,7 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_BUNDLE="${APP_BUNDLE_PATH:-/Applications/MyDisplay.app}"
-BUNDLE_ID="com.mydisplay.daemon"
+BUNDLE_ID="com.diffico.mydisplay"
 BIN_LINK_DIR="${HOME}/.local/bin"
 ICON_ICNS="${REPO_ROOT}/Resources/AppIcon.icns"
 
@@ -63,7 +63,7 @@ if [[ -z "$SIGN_IDENTITY" ]]; then
         | awk -F'"' '/Apple Development:|Developer ID Application:/ {print $2; exit}')"
 fi
 
-if [[ -n "$SIGN_IDENTITY" ]]; then
+if [[ -n "$SIGN_IDENTITY" && "$SIGN_IDENTITY" != "-" ]]; then
     echo "==> Signing $APP_BUNDLE with certificate (${SIGN_IDENTITY})..."
     codesign --force --deep --sign "$SIGN_IDENTITY" --identifier "$BUNDLE_ID" "$APP_BUNDLE"
 else

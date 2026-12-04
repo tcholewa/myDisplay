@@ -20,7 +20,7 @@ public enum LaunchAgentError: LocalizedError {
 }
 
 public enum LaunchAgentManager {
-    public static let label = "com.mydisplay.daemon"
+    public static let label = "com.diffico.mydisplay"
 
     public static var defaultAppBundlePath: String {
         "/Applications/MyDisplay.app"
